@@ -79,3 +79,47 @@ print("Sortie initiale sur A :", propager(x_A, W_test))
 W_test, err = apprendre(x_A, y_target_A, W_test)
 print("Erreur sur A :", err)
 print("Nouveaux poids (neurone A) :", W_test[0])
+
+
+# 3.5 Apprentissage complet et affichage
+W = np.zeros((2, 25))
+
+liste_err_A = []
+liste_err_C = []
+liste_err_totale = []
+
+for epoque in range(100):
+    # Apprentissage sur A
+    W, erreur_A = apprendre(x_A, y_target_A, W, MU)
+    nb_err_A = np.sum(np.abs(erreur_A))
+
+    # Apprentissage sur C
+    W, erreur_C = apprendre(x_C, y_target_C, W, MU)
+    nb_err_C = np.sum(np.abs(erreur_C))
+
+    err_totale = nb_err_A + nb_err_C
+
+    liste_err_A.append(nb_err_A)
+    liste_err_C.append(nb_err_C)
+    liste_err_totale.append(err_totale)
+
+    # Arrêt quand il n'y a plus d'erreur
+    if err_totale == 0:
+        break
+
+print("Apprentissage terminé en", epoque + 1, "époques")
+print("Test final sur A :", propager(x_A, W))
+print("Test final sur C :", propager(x_C, W))
+
+# Affichage de la courbe d'erreur
+plt.figure()
+plt.plot(liste_err_totale, label="Erreur totale", marker='o')
+plt.plot(liste_err_A, label="Erreur motif A", linestyle="--")
+plt.plot(liste_err_C, label="Erreur motif C", linestyle="--")
+
+plt.title("Évolution de l'erreur")
+plt.xlabel("Époque")
+plt.ylabel("Nombre d'erreurs")
+plt.legend()
+plt.grid(True)
+plt.show()
