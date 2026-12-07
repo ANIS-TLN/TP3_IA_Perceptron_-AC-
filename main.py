@@ -53,4 +53,29 @@ plt.tight_layout()
 plt.show()
 
 
+# 3.3  la propagation
+THETA = 1.0
 
+def heaviside(u):
+    return (u >= 0).astype(int)
+
+def propager(x, W, theta=THETA):
+    potentiel = (W @ x) - theta
+    return heaviside(potentiel)
+
+
+# 3.4  apprentissage
+MU = 0.1
+
+def apprendre(x, y_target, W, mu=MU):
+    y = propager(x, W)
+    erreur = y_target - y
+    W_nouveau = W + mu * np.outer(erreur, x)
+    return W_nouveau, erreur
+
+# --- Test unitaire ---
+W_test = np.zeros((2, 25))
+print("Sortie initiale sur A :", propager(x_A, W_test))
+W_test, err = apprendre(x_A, y_target_A, W_test)
+print("Erreur sur A :", err)
+print("Nouveaux poids (neurone A) :", W_test[0])
