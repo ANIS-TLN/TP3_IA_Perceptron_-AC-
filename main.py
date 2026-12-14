@@ -123,3 +123,65 @@ plt.ylabel("Nombre d'erreurs")
 plt.legend()
 plt.grid(True)
 plt.show()
+
+# 3.6 Test des deux méthodes d'apprentissage
+
+# --- Méthode 1 : A jusqu'à réussite, puis C jusqu'à réussite ---
+print("\n--- Méthode 1 : A puis C ---")
+W1 = np.zeros((2, 25))
+err_methode1 = []
+
+# Étape 1 : apprentissage sur A uniquement
+for i in range(100):
+    W1, err_A = apprendre(x_A, y_target_A, W1, MU)
+    err_globale = np.sum(np.abs(y_target_A - propager(x_A, W1))) + np.sum(np.abs(y_target_C - propager(x_C, W1)))
+    err_methode1.append(err_globale)
+    if np.sum(np.abs(err_A)) == 0:
+        break
+
+# Étape 2 : apprentissage sur C uniquement
+for i in range(100):
+    W1, err_C = apprendre(x_C, y_target_C, W1, MU)
+    err_globale = np.sum(np.abs(y_target_A - propager(x_A, W1))) + np.sum(np.abs(y_target_C - propager(x_C, W1)))
+    err_methode1.append(err_globale)
+    if np.sum(np.abs(err_C)) == 0:
+        break
+
+print("Résultat sur A :", propager(x_A, W1))
+print("Résultat sur C :", propager(x_C, W1))
+
+
+# --- Méthode 2 : Alternance de A et C ---
+print("\n--- Méthode 2 : Alternée ---")
+W2 = np.zeros((2, 25))
+err_methode2 = []
+
+for i in range(100):
+    # Présentation de A
+    W2, err_A = apprendre(x_A, y_target_A, W2, MU)
+    err_globale = np.sum(np.abs(y_target_A - propager(x_A, W2))) + np.sum(np.abs(y_target_C - propager(x_C, W2)))
+    err_methode2.append(err_globale)
+    if err_globale == 0:
+        break
+
+    # Présentation de C
+    W2, err_C = apprendre(x_C, y_target_C, W2, MU)
+    err_globale = np.sum(np.abs(y_target_A - propager(x_A, W2))) + np.sum(np.abs(y_target_C - propager(x_C, W2)))
+    err_methode2.append(err_globale)
+    if err_globale == 0:
+        break
+
+print("Résultat sur A :", propager(x_A, W2))
+print("Résultat sur C :", propager(x_C, W2))
+
+
+# --- Affichage comparatif ---
+plt.figure()
+plt.plot(err_methode1, label="Méthode 1 : A puis C", marker='o')
+plt.plot(err_methode2, label="Méthode 2 : Alternée", marker='s')
+plt.title("Comparaison des deux méthodes")
+plt.xlabel("Nombre de présentations")
+plt.ylabel("Erreur totale (A + C)")
+plt.legend()
+plt.grid(True)
+plt.show()
