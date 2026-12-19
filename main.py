@@ -17,171 +17,181 @@ motif_C = np.array([
     [0, 1, 1, 1, 1]
 ])
 
-# Aplatissement
 x_A = motif_A.flatten()
 x_C = motif_C.flatten()
 
-# Cibles associées
 y_target_A = np.array([1, 0])
 y_target_C = np.array([0, 1])
 
-# 3.2 affichage
-fig, axes = plt.subplots(1, 2, figsize=(6.5, 3.2))
+# 3.2 Affichage
+fig, axes = plt.subplots(1, 2, figsize=(6, 3))
+axes[0].imshow(motif_A, cmap='Greys')
+axes[0].set_title("Motif A (cible : [1, 0])")
 
-motifs = [
-    (motif_A, "Motif A 5x5 (cible : [1, 0])"),
-    (motif_C, "Motif C 5x5 (cible : [0, 1])")
-]
-
-for ax, (motif, titre) in zip(axes, motifs):
-    ax.imshow(motif, cmap='Greys', vmin=0, vmax=1)
-    ax.set_title(titre)
-
-    # Graduations principales au centre des pixels (pour les chiffres 0 à 4)
-    ax.set_xticks(range(5))
-    ax.set_yticks(range(5))
-
-    # Graduations secondaires entre les pixels (pour la grille)
-    ax.set_xticks(np.arange(-0.5, 5, 1), minor=True)
-    ax.set_yticks(np.arange(-0.5, 5, 1), minor=True)
-
-    # Affichage de la grille sur les graduations secondaires et masquage des petits traits
-    ax.grid(which='minor', color='lightgray', linestyle='-', linewidth=1)
-    ax.tick_params(which='minor', length=0)
+axes[1].imshow(motif_C, cmap='Greys')
+axes[1].set_title("Motif C (cible : [0, 1])")
 
 plt.tight_layout()
 plt.show()
 
 
-# 3.3  la propagation
+# 3.3 Propagation (Equation 1)
+
 THETA = 1.0
 
 def heaviside(u):
-    return (u >= 0).astype(int)
+    return np.where(u >= 0, 1, 0)
 
 def propager(x, W, theta=THETA):
     potentiel = (W @ x) - theta
     return heaviside(potentiel)
 
 
-# 3.4  apprentissage
+# 3.4 Apprentissage (Equation 2)
+
 MU = 0.1
 
 def apprendre(x, y_target, W, mu=MU):
     y = propager(x, W)
     erreur = y_target - y
-    W_nouveau = W + mu * np.outer(erreur, x)
-    return W_nouveau, erreur
-
-# --- Test unitaire ---
-W_test = np.zeros((2, 25))
-print("Sortie initiale sur A :", propager(x_A, W_test))
-W_test, err = apprendre(x_A, y_target_A, W_test)
-print("Erreur sur A :", err)
-print("Nouveaux poids (neurone A) :", W_test[0])
+    W = W + mu * np.outer(erreur, x)
+    return W, erreur
 
 
-# 3.5 Apprentissage complet et affichage
+# 3.5 Apprentissage et courbe d'erreur
+
 W = np.zeros((2, 25))
+err_A_list, err_C_list, err_tot_list = [], [], []
 
-liste_err_A = []
-liste_err_C = []
-liste_err_totale = []
+for epoque in range(20):
+    W, err_A = apprendre(x_A, y_target_A, W, MU)
+    W, err_C = apprendre(x_C, y_target_C, W, MU)
 
-for epoque in range(100):
-    # Apprentissage sur A
-    W, erreur_A = apprendre(x_A, y_target_A, W, MU)
-    nb_err_A = np.sum(np.abs(erreur_A))
+    eA = np.sum(np.abs(err_A))
+    eC = np.sum(np.abs(err_C))
 
-    # Apprentissage sur C
-    W, erreur_C = apprendre(x_C, y_target_C, W, MU)
-    nb_err_C = np.sum(np.abs(erreur_C))
+    err_A_list.append(eA)
+    err_C_list.append(eC)
+    err_tot_list.append(eA + eC)
 
-    err_totale = nb_err_A + nb_err_C
-
-    liste_err_A.append(nb_err_A)
-    liste_err_C.append(nb_err_C)
-    liste_err_totale.append(err_totale)
-
-    # Arrêt quand il n'y a plus d'erreur
-    if err_totale == 0:
+    if eA + eC == 0:
         break
 
-print("Apprentissage terminé en", epoque + 1, "époques")
-print("Test final sur A :", propager(x_A, W))
-print("Test final sur C :", propager(x_C, W))
+print(f"Convergence en {epoque + 1} epoque(s)")
+print("Sortie A :", propager(x_A, W), "| Sortie C :", propager(x_C, W))
 
-# Affichage de la courbe d'erreur
 plt.figure()
-plt.plot(liste_err_totale, label="Erreur totale", marker='o')
-plt.plot(liste_err_A, label="Erreur motif A", linestyle="--")
-plt.plot(liste_err_C, label="Erreur motif C", linestyle="--")
-
-plt.title("Évolution de l'erreur")
-plt.xlabel("Époque")
-plt.ylabel("Nombre d'erreurs")
+plt.plot(err_tot_list, marker='o', label="Erreur totale")
+plt.plot(err_A_list, linestyle='--', label="Erreur A")
+plt.plot(err_C_list, linestyle='--', label="Erreur C")
+plt.title("Evolution de l'erreur pendant l'apprentissage")
+plt.xlabel("Epoque")
+plt.ylabel("Erreur")
 plt.legend()
 plt.grid(True)
 plt.show()
 
-# 3.6 Test des deux méthodes d'apprentissage
 
-# --- Méthode 1 : A jusqu'à réussite, puis C jusqu'à réussite ---
-print("\n--- Méthode 1 : A puis C ---")
+# 3.6 Comparaison des deux methodes
+
+# Methode 1 : A jusqu'a reussite, puis C jusqu'a reussite
 W1 = np.zeros((2, 25))
-err_methode1 = []
+err_m1 = []
 
-# Étape 1 : apprentissage sur A uniquement
-for i in range(100):
+for _ in range(50):
     W1, err_A = apprendre(x_A, y_target_A, W1, MU)
-    err_globale = np.sum(np.abs(y_target_A - propager(x_A, W1))) + np.sum(np.abs(y_target_C - propager(x_C, W1)))
-    err_methode1.append(err_globale)
+    err_glob = np.sum(np.abs(y_target_A - propager(x_A, W1))) + np.sum(np.abs(y_target_C - propager(x_C, W1)))
+    err_m1.append(err_glob)
     if np.sum(np.abs(err_A)) == 0:
         break
 
-# Étape 2 : apprentissage sur C uniquement
-for i in range(100):
+for _ in range(50):
     W1, err_C = apprendre(x_C, y_target_C, W1, MU)
-    err_globale = np.sum(np.abs(y_target_A - propager(x_A, W1))) + np.sum(np.abs(y_target_C - propager(x_C, W1)))
-    err_methode1.append(err_globale)
+    err_glob = np.sum(np.abs(y_target_A - propager(x_A, W1))) + np.sum(np.abs(y_target_C - propager(x_C, W1)))
+    err_m1.append(err_glob)
     if np.sum(np.abs(err_C)) == 0:
         break
 
-print("Résultat sur A :", propager(x_A, W1))
-print("Résultat sur C :", propager(x_C, W1))
-
-
-# --- Méthode 2 : Alternance de A et C ---
-print("\n--- Méthode 2 : Alternée ---")
+# Methode 2 : Presentation alternee de A et C
 W2 = np.zeros((2, 25))
-err_methode2 = []
+err_m2 = []
 
-for i in range(100):
-    # Présentation de A
-    W2, err_A = apprendre(x_A, y_target_A, W2, MU)
-    err_globale = np.sum(np.abs(y_target_A - propager(x_A, W2))) + np.sum(np.abs(y_target_C - propager(x_C, W2)))
-    err_methode2.append(err_globale)
-    if err_globale == 0:
+for _ in range(50):
+    W2, _ = apprendre(x_A, y_target_A, W2, MU)
+    err_glob = np.sum(np.abs(y_target_A - propager(x_A, W2))) + np.sum(np.abs(y_target_C - propager(x_C, W2)))
+    err_m2.append(err_glob)
+    if err_glob == 0:
         break
 
-    # Présentation de C
-    W2, err_C = apprendre(x_C, y_target_C, W2, MU)
-    err_globale = np.sum(np.abs(y_target_A - propager(x_A, W2))) + np.sum(np.abs(y_target_C - propager(x_C, W2)))
-    err_methode2.append(err_globale)
-    if err_globale == 0:
+    W2, _ = apprendre(x_C, y_target_C, W2, MU)
+    err_glob = np.sum(np.abs(y_target_A - propager(x_A, W2))) + np.sum(np.abs(y_target_C - propager(x_C, W2)))
+    err_m2.append(err_glob)
+    if err_glob == 0:
         break
 
-print("Résultat sur A :", propager(x_A, W2))
-print("Résultat sur C :", propager(x_C, W2))
-
-
-# --- Affichage comparatif ---
 plt.figure()
-plt.plot(err_methode1, label="Méthode 1 : A puis C", marker='o')
-plt.plot(err_methode2, label="Méthode 2 : Alternée", marker='s')
-plt.title("Comparaison des deux méthodes")
-plt.xlabel("Nombre de présentations")
-plt.ylabel("Erreur totale (A + C)")
+plt.plot(err_m1, marker='o', label="Methode 1 : A puis C")
+plt.plot(err_m2, marker='s', label="Methode 2 : Alternee")
+plt.title("Comparaison des methodes d'apprentissage")
+plt.xlabel("Nombre de presentations")
+plt.ylabel("Erreur globale (A + C)")
 plt.legend()
 plt.grid(True)
 plt.show()
+
+
+# 3.7 Generalisation sur entrees bruitees
+
+def bruiter(x, p):
+    x_bruit = x.copy()
+    for j in range(len(x)):
+        if np.random.rand() < p:
+            x_bruit[j] = 1 - x_bruit[j]
+    return x_bruit
+
+valeurs_p = np.linspace(0, 1, 11)
+nb_essais = 500
+perf_A, perf_C, perf_tot = [], [], []
+
+for p in valeurs_p:
+    ok_A, ok_C = 0, 0
+    for _ in range(nb_essais):
+        if np.array_equal(propager(bruiter(x_A, p), W), y_target_A):
+            ok_A += 1
+        if np.array_equal(propager(bruiter(x_C, p), W), y_target_C):
+            ok_C += 1
+    perf_A.append(ok_A / nb_essais * 100)
+    perf_C.append(ok_C / nb_essais * 100)
+    perf_tot.append((ok_A + ok_C) / (2 * nb_essais) * 100)
+
+plt.figure()
+plt.plot(valeurs_p, perf_tot, color='black', marker='o', label="Performance globale")
+plt.plot(valeurs_p, perf_A, linestyle='--', label="Reconnaissance A")
+plt.plot(valeurs_p, perf_C, linestyle='--', label="Reconnaissance C")
+plt.title("Taux de reconnaissance en fonction du bruit p")
+plt.xlabel("Probabilite de bruit p")
+plt.ylabel("Reussite (%)")
+plt.legend()
+plt.grid(True)
+plt.show()
+
+
+# 4. Affichage des poids et tests geometriques
+
+fig, axes = plt.subplots(1, 2, figsize=(7, 3))
+im0 = axes[0].imshow(W[0].reshape(5, 5), cmap='coolwarm')
+axes[0].set_title("Poids neurone A")
+plt.colorbar(im0, ax=axes[0])
+
+im1 = axes[1].imshow(W[1].reshape(5, 5), cmap='coolwarm')
+axes[1].set_title("Poids neurone C")
+plt.colorbar(im1, ax=axes[1])
+plt.tight_layout()
+plt.show()
+
+# Test translation et rotation
+motif_A_decale = np.roll(motif_A, 1, axis=1)
+motif_A_decale[:, 0] = 0
+print("A normal :", propager(x_A, W))
+print("A decale :", propager(motif_A_decale.flatten(), W))
+print("A tourne :", propager(np.rot90(motif_A).flatten(), W))
